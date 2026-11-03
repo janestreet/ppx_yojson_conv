@@ -6,4 +6,4 @@
  (lint
   (pps ppx_js_style))
  (preprocess
-  (pps ppx_jane -compare-require-explicit-locality)))
+  (pps ppxlib.metaquot)))

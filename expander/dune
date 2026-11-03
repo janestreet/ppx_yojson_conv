@@ -1,7 +1,9 @@
 (library
  (name ppx_yojson_conv_expander)
  (public_name ppx_yojson_conv.expander)
- (libraries base ppxlib ppxlib_jane capitalization.ppx_configuration)
+ (libraries ppx_helpers ppxlib ppxlib_jane capitalization.ppx_configuration)
  (ppx_runtime_libraries ppx_yojson_conv_lib)
  (preprocess
-  (pps ppxlib.metaquot)))
+  (pps ppxlib.metaquot))
+ (lint
+  (pps ppxlib_metaquot ppx_js_style)))

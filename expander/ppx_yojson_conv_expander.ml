@@ -1,4 +1,4 @@
-open Base
+open Ppx_helpers.Base_lite
 open Ppxlib
 open Ast_builder.Default
 module Attrs = Attrs
@@ -38,7 +38,7 @@ module Fun_or_match = struct
   let expr ~loc t =
     match t with
     | Fun f -> f
-    | Match cases -> pexp_function ~loc cases
+    | Match cases -> pexp_function_cases ~loc cases
   ;;
 
   let unroll ~loc e t =
@@ -94,7 +94,7 @@ module Renaming : sig
   val of_gadt : string list -> constructor_declaration -> t
 end = struct
   type error = string Loc.t
-  type t = (string, error) Result.t Map.M(String).t option
+  type t = (string, error) Result.t String.Map.t option
 
   let identity = None
 
@@ -106,14 +106,14 @@ end = struct
     let name = name.txt in
     match t with
     | None -> None
-    | Some map -> Some (Map.set ~key:name ~data:(Ok name) map)
+    | Some map -> Some (String.Map.set ~key:name ~data:(Ok name) map)
   ;;
 
   let binding_kind t var =
     match t with
     | None -> Universally_bound var
     | Some map ->
-      (match Map.find map var with
+      (match String.Map.find map var with
        | None -> Existentially_bound
        | Some (Ok value) -> Universally_bound value
        | Some (Error { loc; txt }) -> Location.raise_errorf ~loc "%s" txt)
@@ -144,7 +144,7 @@ end = struct
     (* Add all type variables of a type to a map. *)
     let add_typevars =
       object
-        inherit [(string, error) Result.t Map.M(String).t] Ast_traverse.fold as super
+        inherit [(string, error) Result.t String.Map.t] Ast_traverse.fold as super
 
         method! core_type ty map =
           match Ppxlib_jane.Shim.Core_type_desc.of_parsetree ty.ptyp_desc with
@@ -155,7 +155,7 @@ end = struct
                   "ppx_yojson_conv: variable is not a parameter of the type constructor"
               }
             in
-            Map.set map ~key:var ~data:(Error error)
+            String.Map.set map ~key:var ~data:(Error error)
           | _ -> super#core_type ty map
       end
     in
@@ -163,13 +163,13 @@ end = struct
       match Ppxlib_jane.Shim.Core_type_desc.of_parsetree tp_in_return_type.ptyp_desc with
       | Ptyp_var (var, _) ->
         let data =
-          if Map.mem map var
+          if String.Map.mem map var
           then (
             let loc = tp_in_return_type.ptyp_loc in
             Error { loc; txt = "ppx_yojson_conv: duplicate variable" })
           else Ok tp_name
         in
-        Map.set map ~key:var ~data
+        String.Map.set map ~key:var ~data
       | _ -> add_typevars#core_type tp_in_return_type map
     in
     fun tps cd ->
@@ -181,12 +181,7 @@ end = struct
            if List.length params <> List.length tps
            then None
            else
-             Some
-               (Stdlib.ListLabels.fold_left2
-                  tps
-                  params
-                  ~init:(Map.empty (module String))
-                  ~f:aux)
+             Some (Stdlib.ListLabels.fold_left2 tps params ~init:String.Map.empty ~f:aux)
          | _ -> None)
   ;;
 end
@@ -638,7 +633,7 @@ module Str_generate_yojson_of = struct
             method! core_type_desc =
               function
               | Ptyp_constr ({ loc = _; txt = Lident s }, _) as t ->
-                if Set.mem types_being_defined s
+                if String.Set.mem types_being_defined s
                 then
                   Location.raise_errorf
                     ~loc
@@ -962,7 +957,7 @@ module Str_generate_yojson_of = struct
         (* Prevent violation of value restriction and problems with recursive types by
            eta-expanding function definitions *)
         | Fun fun_expr -> [%expr fun v -> [%e eapply ~loc fun_expr [ [%expr v] ]]]
-        | Match matchings -> pexp_function ~loc matchings)
+        | Match matchings -> pexp_function_cases ~loc matchings)
     in
     let typ = Sig_generate_yojson_of.mk_type td in
     let func_name = "yojson_of_" ^ type_name in
@@ -984,8 +979,7 @@ module Str_generate_yojson_of = struct
       match rec_flag with
       | Nonrecursive -> `Nonrecursive
       | Recursive ->
-        `Recursive
-          (Set.of_list (module String) (List.map tds ~f:(fun td -> td.ptype_name.txt)))
+        `Recursive (String.Set.of_list (List.map tds ~f:(fun td -> td.ptype_name.txt)))
     in
     let bindings =
       List.concat_map tds ~f:(yojson_of_td ~types_being_defined ~capitalization)
@@ -1489,8 +1483,7 @@ module Str_generate_of_yojson = struct
          then [%expr ()]
          else
            [%expr
-             if Ppx_yojson_conv_lib.( ! )
-                  Ppx_yojson_conv_lib.Yojson_conv.record_check_extra_fields
+             if Ppx_yojson_conv_lib.check_extra_record_fields ()
              then extra := field_name :: Ppx_yojson_conv_lib.( ! ) extra
              else ()])
       ]
@@ -1605,7 +1598,7 @@ module Str_generate_of_yojson = struct
       [%expr
         let rec iter =
           [%e
-            pexp_function
+            pexp_function_cases
               ~loc
               [ [%pat? (field_name, _field_yojson) :: tail]
                 --> [%expr
@@ -1851,7 +1844,7 @@ module Str_generate_of_yojson = struct
       (* Prevent violation of value restriction and problems with recursive types by
          eta-expanding function definitions *)
       | Fun fun_expr -> [%expr fun t -> [%e eapply ~loc fun_expr [ [%expr t] ]]]
-      | Match matchings -> pexp_function ~loc matchings
+      | Match matchings -> pexp_function_cases ~loc matchings
     in
     let external_name = type_name ^ "_of_yojson" in
     let internal_name = "__" ^ type_name ^ "_of_yojson__" in

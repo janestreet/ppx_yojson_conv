@@ -2,9 +2,6 @@ open Base
 open Base_yojson
 open Expect_test_helpers_core
 
-(* Module names below are used in error messages being tested. *)
-[@@@warning "-unused-module"]
-
 include struct
   [@@@ocaml.warning "-32"]
 
@@ -56,7 +53,7 @@ module Default_omit = struct
     ; z : int [@default 0] [@yojson_drop_default.equal]
     ; b : int [@default 0] [@yojson_drop_default.equal]
     }
-  [@@deriving yojson, equal]
+  [@@deriving yojson, equal ~localize]
 
   let ( = ) = equal_ty
 
@@ -72,7 +69,7 @@ module Default_omit = struct
 end
 
 module Tuple = struct
-  type poly = int * float * string [@@deriving yojson, equal]
+  type poly = int * float * string [@@deriving yojson, equal ~localize]
 
   let ( = ) = equal_poly
 
@@ -99,7 +96,7 @@ end
 
 module Types = struct
   type t = int * int32 * int64 * bool * int ref * nativeint * bytes * char * unit * float
-  [@@deriving yojson, equal]
+  [@@deriving yojson, equal ~localize]
 
   let ( = ) = equal
 
@@ -149,7 +146,7 @@ module Types = struct
     [%expect {| (Int 1) |}]
   ;;
 
-  type opt = int option [@@deriving yojson, equal]
+  type opt = int option [@@deriving yojson, equal ~localize]
 
   let ( = ) = equal_opt
 
@@ -288,7 +285,7 @@ module Sum_and_polymorphic_variants = struct
     | `One_tuple of int * string
     | `Two_args of int * string
     ]
-  [@@deriving yojson, equal]
+  [@@deriving yojson, equal ~localize]
 
   let ( = ) = equal_poly
 
@@ -331,7 +328,7 @@ module Sum_and_polymorphic_variants = struct
     | One_arg of int
     | One_tuple of (int * string)
     | Two_args of int * string
-  [@@deriving yojson, equal]
+  [@@deriving yojson, equal ~localize]
 
   let ( = ) = equal_nominal
 
@@ -369,7 +366,7 @@ module Name = struct
     | Con_4 of int * string [@name "Name_4"]
     | Con_5 of { a : int } [@name "name_5"]
     | Con_6 of { b : int } [@name ""]
-  [@@deriving yojson, equal]
+  [@@deriving yojson, equal ~localize]
 
   let ( = ) = equal_nominal
 
@@ -409,7 +406,7 @@ module Capitalize_variants = struct
     | Con_4 of int * string
     | Con_5 of { a : int }
     | Con_6 of { b : int } [@name "something-custom"]
-  [@@deriving yojson ~capitalize:"kebab-case", equal]
+  [@@deriving yojson ~capitalize:"kebab-case", equal ~localize]
 
   let ( = ) = equal_nominal
 
@@ -446,7 +443,7 @@ module Records = struct
     { a : int
     ; b : (float * string) list option
     }
-  [@@deriving yojson, equal]
+  [@@deriving yojson, equal ~localize]
 
   let ( = ) = equal
 
@@ -475,7 +472,7 @@ module Keys = struct
     ; name_d : int option [@key "key_d"] [@default None] [@yojson_drop_default.equal]
     ; name_e : int [@key ""]
     }
-  [@@deriving yojson, equal]
+  [@@deriving yojson, equal ~localize]
 
   let ( = ) = equal
 
@@ -503,7 +500,7 @@ module Capitalize_arg = struct
     { name_a : int
     ; name_b : int option [@key "otherName"]
     }
-  [@@deriving yojson ~capitalize:"camelCase", equal]
+  [@@deriving yojson ~capitalize:"camelCase", equal ~localize]
 
   let ( = ) = equal
 
@@ -528,7 +525,7 @@ module Inline_records = struct
         ; b : (float * string) list option
         }
     | B of int
-  [@@deriving yojson, equal]
+  [@@deriving yojson, equal ~localize]
 
   let ( = ) = equal
 
@@ -615,16 +612,16 @@ module Polymorphic_variant_inclusion = struct
     [ `C1
     | `C2
     ]
-  [@@deriving yojson, equal]
+  [@@deriving yojson, equal ~localize]
 
   type 'b sub2 =
     [ `C4
     | `C5 of 'b
     ]
-  [@@deriving yojson, equal]
+  [@@deriving yojson, equal ~localize]
 
   type ('a, 'b) t = [ sub1 | `C3 of [ `Nested of 'a ] | 'b sub2 | `C6 ] option
-  [@@deriving yojson, equal]
+  [@@deriving yojson, equal ~localize]
 
   let%expect_test _ =
     let cases : (string * string, float) t list =
@@ -666,14 +663,14 @@ module Polymorphic_variant_inclusion = struct
       |}]
   ;;
 
-  type sub1_alias = sub1 [@@deriving yojson_poly, equal]
+  type sub1_alias = sub1 [@@deriving yojson_poly, equal ~localize]
 
   type u =
     [ `A
     | sub1_alias
     | `D
     ]
-  [@@deriving yojson, equal]
+  [@@deriving yojson, equal ~localize]
 
   let ( = ) = equal_u
 
@@ -713,6 +710,8 @@ module Polymorphic_record_field = struct
 end
 
 module No_unused_value_warnings : sig end = struct
+  [@@@warning "-unused-module"]
+
   module No_warning : sig
     type t = [ `A ] [@@deriving yojson]
   end = struct
@@ -781,7 +780,7 @@ end
 
 module Default = struct
   type t = { a : int [@default 2] [@yojson_drop_default.equal] }
-  [@@deriving yojson, equal]
+  [@@deriving yojson, equal ~localize]
 
   let ( = ) = equal
 
@@ -806,10 +805,10 @@ module Type_alias = struct
      exports the yojson_of_t__ when needed *)
   module B : sig
     type a = [ `A ]
-    type t = [ `A ] as 'a constraint 'a = a [@@deriving yojson, equal]
+    type t = [ `A ] as 'a constraint 'a = a [@@deriving yojson, equal ~localize]
   end = struct
-    type a = [ `A ] [@@deriving yojson, equal]
-    type t = [ `A ] [@@deriving yojson, equal]
+    type a = [ `A ] [@@deriving yojson, equal ~localize]
+    type t = [ `A ] [@@deriving yojson, equal ~localize]
   end
 
   let ( = ) = B.equal
@@ -853,7 +852,7 @@ module Drop_default = struct
   open! Base
   open Expect_test_helpers_core
 
-  type t = { a : int } [@@deriving equal]
+  type%template t = { a : int } [@@deriving equal [@mode.explicit global]]
 
   let test ?cr t_of_yojson yojson_of_t =
     let ( = ) : Yojson.t -> Yojson.t -> bool = Yojson.equal in
@@ -932,7 +931,7 @@ end
 
 module Drop_if = struct
   type t = { a : int [@default 2] [@yojson_drop_if fun x -> Int.(x % 2 = 0)] }
-  [@@deriving yojson, equal]
+  [@@deriving yojson, equal ~localize]
 
   let ( = ) = equal
 
@@ -968,7 +967,7 @@ module Drop_if = struct
 end
 
 module Omit_nil = struct
-  type natural_option = int [@@deriving equal]
+  type natural_option = int [@@deriving equal ~localize]
 
   let yojson_of_natural_option i = if i >= 0 then yojson_of_int i else `Null
 
@@ -978,7 +977,7 @@ module Omit_nil = struct
   ;;
 
   type t = { a : natural_option [@default -1] [@yojson_drop_default.equal] }
-  [@@deriving yojson, equal]
+  [@@deriving yojson, equal ~localize]
 
   let ( = ) = equal
 
@@ -1000,7 +999,8 @@ module Omit_nil = struct
     [%expect {| (Assoc ()) |}]
   ;;
 
-  type t2 = A of { a : int option [@yojson.option] } [@@deriving yojson, equal]
+  type t2 = A of { a : int option [@yojson.option] }
+  [@@deriving yojson, equal ~localize]
 
   let ( = ) = equal_t2
 
@@ -1031,7 +1031,7 @@ module True_and_false = struct
   type t =
     | True
     | False
-  [@@deriving yojson, equal]
+  [@@deriving yojson, equal ~localize]
 
   let ( = ) = equal
 
@@ -1054,7 +1054,7 @@ module True_and_false = struct
   type u =
     | True of int
     | False of int
-  [@@deriving yojson, equal]
+  [@@deriving yojson, equal ~localize]
 
   let ( = ) = equal_u
 
@@ -1088,7 +1088,7 @@ module True_and_false = struct
     [ `True
     | `False of int
     ]
-  [@@deriving yojson, equal]
+  [@@deriving yojson, equal ~localize]
 
   let ( = ) = equal_v
 
@@ -1323,7 +1323,7 @@ module Opaque = struct
 end
 
 module Optional = struct
-  type t = { optional : int option [@yojson.option] } [@@deriving yojson, equal]
+  type t = { optional : int option [@yojson.option] } [@@deriving yojson, equal ~localize]
 
   let ( = ) = equal
 
@@ -1409,8 +1409,10 @@ end
 
 module Allow_extra_fields = struct
   module M1 = struct
-    type t1 = { a : int } [@@deriving yojson, equal]
-    type t2 = t1 = { a : int } [@@deriving yojson, equal] [@@yojson.allow_extra_fields]
+    type t1 = { a : int } [@@deriving yojson, equal ~localize]
+
+    type t2 = t1 = { a : int }
+    [@@deriving yojson, equal ~localize] [@@yojson.allow_extra_fields]
 
     let ( = ) = equal_t2
 
@@ -1430,10 +1432,10 @@ module Allow_extra_fields = struct
   end
 
   module M2 = struct
-    type t1 = A of { a : int list } [@@deriving yojson, equal]
+    type t1 = A of { a : int list } [@@deriving yojson, equal ~localize]
 
     type t2 = t1 = A of { a : int list } [@yojson.allow_extra_fields]
-    [@@deriving yojson, equal]
+    [@@deriving yojson, equal ~localize]
 
     let ( = ) = equal_t2
 
