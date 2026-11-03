@@ -3,4 +3,5 @@
  (libraries base expect_test_helpers_core base_yojson stdio)
  (flags :standard -w -30)
  (preprocess
-  (pps ppx_jane ppx_yojson_conv ppx_compare)))
+  (pps ppx_jane -compare-require-explicit-locality ppx_yojson_conv
+    ppx_compare)))

@@ -2,9 +2,6 @@ open Base
 open Base_yojson
 open Expect_test_helpers_core
 
-(* Module names below are used in error messages being tested. *)
-[@@@warning "-unused-module"]
-
 include struct
   [@@@ocaml.warning "-32"]
 
@@ -713,6 +710,8 @@ module Polymorphic_record_field = struct
 end
 
 module No_unused_value_warnings : sig end = struct
+  [@@@warning "-unused-module"]
+
   module No_warning : sig
     type t = [ `A ] [@@deriving yojson]
   end = struct
@@ -866,8 +865,8 @@ module Drop_default = struct
 
   type my_int = int [@@deriving yojson]
 
-  let%template[@mode _ = (local, global)] equal_my_int = equal_int
-  let%template[@mode _ = (local, global)] compare_my_int = compare_int
+  let equal_my_int = equal_int
+  let compare_my_int = compare_int
 
   module Poly = struct
     type nonrec t = t = { a : my_int [@default 2] [@yojson_drop_default ( = )] }
